@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DawaiPing — Pharmacy Portal</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%2338bdf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b1220'/%3E%3Ccircle cx='32' cy='32' r='24' fill='none' stroke='url(%23g)' stroke-width='2.5' opacity='0.45'/%3E%3Cpath d='M28 19h8v9h9v8h-9v9h-8v-9h-9v-8h9z' fill='url(%23g)'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root { --bg: #070b14; --panel: rgba(17, 25, 43, 0.86); --border: rgba(148, 163, 184, 0.16); --text: #f1f5f9; --muted: #94a3b8; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--text);
+      background: radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.16), transparent 40%), radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.14), transparent 38%), var(--bg);
+      min-height: 100vh; padding: 24px 16px 48px;
+    }
+    .wrap { max-width: 920px; margin: auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    h1 { margin: 0; font-size: 22px; font-weight: 800; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .nav-btn {
+      text-decoration: none; color: #a7f3d0; font-size: 13px; font-weight: 700;
+      padding: 10px 15px; border-radius: 11px; border: 1px solid rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.12); white-space: nowrap; transition: all 0.18s ease;
+    }
+    .nav-btn:hover { background: rgba(16, 185, 129, 0.22); transform: translateY(-1px); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab-btn { background: rgba(17, 25, 43, 0.8); color: var(--muted); border: 1px solid var(--border); padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 700; }
+    .tab-btn.active { color: #f8fafc; border-color: #38bdf8; background: rgba(56, 189, 248, 0.16); }
+    .card { background: var(--panel); backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: 18px; padding: 20px; margin-bottom: 16px; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35); }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    @media (max-width: 680px) { .grid2 { grid-template-columns: 1fr; } }
+    select, input, button { font-family: inherit; border-radius: 11px; font-size: 14px; }
+    select, input { background: rgba(7, 11, 20, 0.75); color: var(--text); border: 1px solid var(--border); padding: 11px 13px; width: 100%; }
+    button { border: none; font-weight: 700; cursor: pointer; padding: 11px 16px; transition: opacity 0.15s ease; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-login { background: linear-gradient(135deg, #38bdf8, #0284c7); color: #051926; width: auto; }
+    .btn-toggle { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); width: auto; }
+    .btn-avail { background: linear-gradient(135deg, #10b981, #059669); color: #032218; width: auto; }
+    .btn-oos { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); width: auto; }
+    #regMap { height: 220px; border-radius: 12px; border: 1px solid var(--border); margin-top: 10px; }
+    .ping-item { background: rgba(7, 11, 20, 0.55); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 14px; padding: 15px; margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .closed-msg { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); color: #6ee7b7; padding: 12px 14px; border-radius: 12px; margin-top: 12px; font-size: 13px; }
+    .msg-ok { color: #6ee7b7; font-size: 13px; margin-top: 8px; }
+    .err { color: #fca5a5; font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="border-radius:12px; box-shadow: 0 0 18px rgba(56,189,248,0.28); flex-shrink:0;">
+          <defs>
+            <linearGradient id="dpGradP" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#10b981" />
+              <stop offset="100%" stop-color="#38bdf8" />
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="16" fill="#0b1220" stroke="url(#dpGradP)" stroke-width="2" />
+          <circle cx="32" cy="32" r="22" stroke="url(#dpGradP)" stroke-width="2" stroke-opacity="0.35" />
+          <circle cx="32" cy="32" r="15" stroke="url(#dpGradP)" stroke-width="2" stroke-opacity="0.55" />
+          <path d="M28.5 19H35.5V28.5H45V35.5H35.5V45H28.5V35.5H19V28.5H28.5V19Z" fill="url(#dpGradP)" />
+        </svg>
+        <div>
+          <h1>DawaiPing Pharmacy Portal</h1>
+          <div class="muted">Counter sign-in, pharmacy onboarding, and verification queue</div>
+        </div>
+      </div>
+      <a class="nav-btn" href="/">← Citizen Radar</a>
+    </div>
+
+    <div id="authArea">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="login">Counter Login</button>
+        <button class="tab-btn" data-tab="register">Register New Pharmacy</button>
+        <button class="tab-btn" data-tab="admin">Admin Verification</button>
+      </div>
+
+      <!-- Login Tab -->
+      <div id="tab-login" class="card">
+        <div style="font-weight:700; font-size:16px;">Approved Pharmacy Login</div>
+        <div class="muted">Seeded demo PIN: <b>1234</b>. Newly registered pharmacies must be approved first.</div>
+        <div class="grid2">
+          <select id="loginStoreSelect"></select>
+          <input id="pinInput" type="password" value="1234" placeholder="PIN" />
+        </div>
+        <div class="row">
+          <button id="loginBtn" class="btn-login">Go Online</button>
+          <button id="logoutLoginTabBtn" class="btn-oos" disabled>Go Offline</button>
+        </div>
+        <div id="loginErr" class="err"></div>
+      </div>
+
+      <!-- Register Tab -->
+      <form id="tab-register" class="card" style="display:none;">
+        <div style="font-weight:700; font-size:16px;">Onboard a New Pharmacy</div>
+        <div class="muted">Submitted accounts enter <b>pending_verification</b> and are saved to <code>data/pharmacies.json</code>.</div>
+        <div class="grid2">
+          <input id="regName" placeholder="Pharmacy name" required />
+          <input id="regArea" placeholder="Area (e.g. Clifton Block 2)" required />
+          <input id="regAddress" placeholder="Street address" />
+          <input id="regPhone" placeholder="Phone or email" required />
+          <input id="regLicense" placeholder="License / document reference" required />
+          <input id="regPin" type="password" placeholder="Create 4+ digit PIN" minlength="4" required />
+        </div>
+        <div class="row">
+          <button type="button" id="regGpsBtn" class="btn-toggle">Use GPS Pin</button>
+          <span class="muted" id="regCoordText">Pin: 24.9204, 67.0942 (click map to adjust)</span>
+        </div>
+        <div id="regMap"></div>
+        <div class="row"><button type="submit" class="btn-login">Submit for Verification</button></div>
+        <div id="regFeedback"></div>
+      </form>
+
+      <!-- Admin Approval Tab -->
+      <div id="tab-admin" class="card" style="display:none;">
+        <div style="font-weight:700; font-size:16px;">Admin Verification Queue</div>
+        <div class="muted">Default demo Admin PIN: <b>9999</b> (override via <code>ADMIN_PIN</code> env var).</div>
+        <div class="row">
+          <input id="adminPinInput" type="password" value="9999" style="max-width:180px;" />
+          <button id="loadPendingBtn" class="btn-login">Load Pending</button>
+        </div>
+        <div id="pendingList" class="muted" style="margin-top:12px;">No pending queue loaded.</div>
+      </div>
+    </div>
+
+    <!-- Logged-In Dashboard -->
+    <div id="dashSection" style="display:none;">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+          <div>
+            <div id="storeTitle" style="font-weight:800; font-size:18px;">Pharmacy</div>
+            <div id="statusText" class="muted">Status: OPEN • ONLINE</div>
+          </div>
+          <div class="row" style="margin-top:0;">
+            <button id="toggleBtn" class="btn-toggle">Toggle Open / Closed</button>
+            <button id="goOfflineBtn" class="btn-oos">Go Offline</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-weight:700; font-size:16px;">Incoming Medicine Alerts</div>
+        <div class="muted">Alerts stay visible until you reply or the citizen marks the medicine as found.</div>
+        <div id="pingsBox" class="muted" style="margin-top:10px;">Waiting for incoming requests...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let stores = [];
+    let loggedInStore = null;
+    const pings = [];
+    let regLat = 24.9204, regLng = 67.0942, regMap = null, regMarker = null;
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        ['login', 'register', 'admin'].forEach(t => {
+          document.getElementById('tab-' + t).style.display = t === target ? 'block' : 'none';
+        });
+        if (target === 'register' && !regMap) {
+          regMap = L.map('regMap').setView([regLat, regLng], 12);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(regMap);
+          regMarker = L.circleMarker([regLat, regLng], { radius: 8, color: '#38bdf8', fillColor: '#0ea5e9', fillOpacity: 0.9 }).addTo(regMap);
+          regMap.on('click', (e) => {
+            regLat = e.latlng.lat; regLng = e.latlng.lng;
+            regMarker.setLatLng([regLat, regLng]);
+            document.getElementById('regCoordText').textContent = `Pin: ${regLat.toFixed(4)}, ${regLng.toFixed(4)}`;
+          });
+        }
+      });
+    });
+
+    document.getElementById('regGpsBtn').addEventListener('click', () => {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition((pos) => {
+        regLat = pos.coords.latitude; regLng = pos.coords.longitude;
+        if (regMap && regMarker) { regMarker.setLatLng([regLat, regLng]); regMap.setView([regLat, regLng], 14); }
+        document.getElementById('regCoordText').textContent = `Pin: ${regLat.toFixed(4)}, ${regLng.toFixed(4)}`;
+      });
+    });
+
+    document.getElementById('tab-register').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fb = document.getElementById('regFeedback');
+      const resp = await fetch('/api/pharmacies/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('regName').value.trim(),
+          area: document.getElementById('regArea').value.trim(),
+          address: document.getElementById('regAddress').value.trim(),
+          phone: document.getElementById('regPhone').value.trim(),
+          licenseNo: document.getElementById('regLicense').value.trim(),
+          pin: document.getElementById('regPin').value.trim(),
+          lat: regLat, lng: regLng
+        })
+      });
+      const data = await resp.json();
+      fb.className = data.ok ? 'msg-ok' : 'err';
+      fb.textContent = data.ok ? data.message : (data.error || 'Registration failed.');
+    });
+
+    async function loadPendingQueue() {
+      const pin = document.getElementById('adminPinInput').value.trim();
+      const resp = await fetch('/api/pharmacies', { headers: { 'x-admin-pin': pin } });
+      const data = await resp.json();
+      const box = document.getElementById('pendingList');
+      if (!data.pending || !data.pending.length) {
+        box.textContent = 'No pending_verification pharmacies.';
+        return;
+      }
+      box.innerHTML = data.pending.map(s => `
+        <div class="ping-item">
+          <div>
+            <div style="font-weight:700;">${s.name} <span class="muted">(${s.area})</span></div>
+            <div class="muted">License: ${s.licenseNo} • Contact: ${s.phone}</div>
+          </div>
+          <div class="row" style="margin-top:0;">
+            <button class="btn-avail" onclick="verifyStore('${s.id}', 'approve')">Approve</button>
+            <button class="btn-oos" onclick="verifyStore('${s.id}', 'reject')">Reject</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.verifyStore = async (id, decision) => {
+      const pin = document.getElementById('adminPinInput').value.trim();
+      await fetch(`/api/pharmacies/${id}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
+        body: JSON.stringify({ decision })
+      });
+      loadPendingQueue();
+    };
+
+    document.getElementById('loadPendingBtn').addEventListener('click', loadPendingQueue);
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.25);
+      } catch {}
+    }
+
+    socket.on('stores:update', (list) => {
+      stores = list;
+      const sel = document.getElementById('loginStoreSelect');
+      const prev = sel.value;
+      sel.innerHTML = stores.map(s => `<option value="${s.id}">${s.name} (${s.area})</option>`).join('');
+      if (prev && stores.some(s => s.id === prev)) sel.value = prev;
+      if (loggedInStore) {
+        const updated = stores.find(s => s.id === loggedInStore.id);
+        if (updated) {
+          loggedInStore = updated;
+          document.getElementById('statusText').textContent = `Status: ${updated.isOpen ? 'OPEN' : 'CLOSED'} • ONLINE`;
+        }
+      }
+    });
+
+    document.getElementById('loginBtn').addEventListener('click', () => {
+      socket.emit('pharmacy:login', {
+        storeId: document.getElementById('loginStoreSelect').value,
+        pin: document.getElementById('pinInput').value.trim()
+      });
+    });
+
+    socket.on('pharmacy:login-result', ({ ok, error, store }) => {
+      if (!ok) {
+        document.getElementById('loginErr').className = 'err';
+        document.getElementById('loginErr').textContent = error;
+        return;
+      }
+      document.getElementById('loginErr').textContent = '';
+      loggedInStore = store;
+      document.getElementById('loginBtn').disabled = true;
+      document.getElementById('logoutLoginTabBtn').disabled = false;
+      document.getElementById('dashSection').style.display = 'block';
+      document.getElementById('storeTitle').textContent = `${store.name} — ${store.area}`;
+      document.getElementById('statusText').textContent = `Status: ${store.isOpen ? 'OPEN' : 'CLOSED'} • ONLINE`;
+    });
+
+    function goOffline() {
+      loggedInStore = null;
+      pings.length = 0;
+      renderPings();
+      document.getElementById('dashSection').style.display = 'none';
+      document.getElementById('loginBtn').disabled = false;
+      document.getElementById('logoutLoginTabBtn').disabled = true;
+      document.getElementById('loginErr').className = 'muted';
+      document.getElementById('loginErr').textContent = 'You are now offline.';
+      socket.disconnect();
+      socket.connect();
+    }
+
+    document.getElementById('goOfflineBtn').addEventListener('click', goOffline);
+    document.getElementById('logoutLoginTabBtn').addEventListener('click', goOffline);
+
+    document.getElementById('toggleBtn').addEventListener('click', () => {
+      if (!loggedInStore) return;
+      socket.emit('pharmacy:toggle-open', { storeId: loggedInStore.id, isOpen: !loggedInStore.isOpen });
+    });
+
+    function renderPings() {
+      const box = document.getElementById('pingsBox');
+      if (!pings.length) { box.innerHTML = 'Waiting for incoming requests...'; return; }
+      box.innerHTML = pings.map(p => {
+        if (p.resolved) return `<div class="closed-msg"><b>${p.medicine}</b> — Medicine found by citizen. Request closed.</div>`;
+        return `
+          <div class="ping-item">
+            <div>
+              <div style="font-weight:700; font-size:15px;">${p.medicine}</div>
+              <div class="muted">${p.distanceKm} km away${p.replied ? ` • Reply: <b>${p.replied.replace('_', ' ').toUpperCase()}</b>` : ''}</div>
+            </div>
+            <div class="row" style="margin-top:0;">
+              <button class="btn-avail" onclick="respondPing('${p.pingId}', 'available')">Available</button>
+              <button class="btn-oos" onclick="respondPing('${p.pingId}', 'out_of_stock')">Out of Stock</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.respondPing = (pingId, status) => {
+      if (!loggedInStore) return;
+      socket.emit('ping:respond', { pingId, storeId: loggedInStore.id, status });
+      const item = pings.find(p => p.pingId === pingId);
+      if (item) item.replied = status;
+      renderPings();
+    };
+
+    socket.on('pharmacy:sync-pings', (list) => {
+      list.forEach(p => { if (!pings.some(x => x.pingId === p.pingId)) pings.unshift(p); });
+      renderPings();
+    });
+    socket.on('ping:incoming', (ping) => { pings.unshift(ping); playBeep(); renderPings(); });
+    socket.on('ping:resolved', ({ pingId }) => {
+      const item = pings.find(p => p.pingId === pingId);
+      if (item) item.resolved = true;
+      renderPings();
+    });
+  </script>
+</body>
+</html>

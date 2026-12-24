@@ -1,0 +1,80 @@
+[
+  {
+    "id": "s1",
+    "name": "Al-Shifa Pharmacy",
+    "area": "Gulshan-e-Iqbal",
+    "address": "Block 13-D, Karachi",
+    "phone": "+92-300-0000001",
+    "licenseNo": "KHI-PH-101",
+    "lat": 24.9204,
+    "lng": 67.0942,
+    "pin": "1234",
+    "status": "approved",
+    "isOpen": true
+  },
+  {
+    "id": "s2",
+    "name": "CarePlus Medical",
+    "area": "PECHS",
+    "address": "Tariq Road, Karachi",
+    "phone": "+92-300-0000002",
+    "licenseNo": "KHI-PH-102",
+    "lat": 24.8719,
+    "lng": 67.0592,
+    "pin": "1234",
+    "status": "approved",
+    "isOpen": false
+  },
+  {
+    "id": "s3",
+    "name": "CityMed 24/7",
+    "area": "North Nazimabad",
+    "address": "Block H, Karachi",
+    "phone": "+92-300-0000003",
+    "licenseNo": "KHI-PH-103",
+    "lat": 24.9372,
+    "lng": 67.0422,
+    "pin": "1234",
+    "status": "approved",
+    "isOpen": false
+  },
+  {
+    "id": "s4",
+    "name": "Ziauddin Pharmacy",
+    "area": "Clifton",
+    "address": "Block 4, Karachi",
+    "phone": "+92-300-0000004",
+    "licenseNo": "KHI-PH-104",
+    "lat": 24.8138,
+    "lng": 67.03,
+    "pin": "1234",
+    "status": "approved",
+    "isOpen": false
+  },
+  {
+    "id": "s5",
+    "name": "Saddar Medical Hall",
+    "area": "Saddar",
+    "address": "Abdullah Haroon Rd, Karachi",
+    "phone": "+92-300-0000005",
+    "licenseNo": "KHI-PH-105",
+    "lat": 24.8607,
+    "lng": 67.0281,
+    "pin": "1234",
+    "status": "approved",
+    "isOpen": true
+  },
+  {
+    "id": "s6",
+    "name": "DHA Care Pharmacy",
+    "area": "DHA Phase 5",
+    "address": "Khayaban-e-Ittehad, Karachi",
+    "phone": "+92-300-0000006",
+    "licenseNo": "KHI-PH-106",
+    "lat": 24.802,
+    "lng": 67.058,
+    "pin": "1234",
+    "status": "approved",
+    "isOpen": true
+  }
+]

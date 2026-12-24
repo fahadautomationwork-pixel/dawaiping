@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DawaiPing — Live Medicine Radar</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%2338bdf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b1220'/%3E%3Ccircle cx='32' cy='32' r='24' fill='none' stroke='url(%23g)' stroke-width='2.5' opacity='0.45'/%3E%3Cpath d='M28 19h8v9h9v8h-9v9h-8v-9h-9v-8h9z' fill='url(%23g)'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: rgba(17, 25, 43, 0.84);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--text);
+      background:
+        radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.16), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.16), transparent 40%),
+        var(--bg);
+      min-height: 100vh; padding: 22px 16px 48px;
+    }
+    .wrap { max-width: 1000px; margin: auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 13px; }
+    .nav-btn {
+      text-decoration: none; color: #7dd3fc; font-size: 13px; font-weight: 700;
+      padding: 10px 15px; border-radius: 11px; border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.12); white-space: nowrap; transition: all 0.18s ease;
+    }
+    .nav-btn:hover { background: rgba(56, 189, 248, 0.22); transform: translateY(-1px); }
+    .grid { display: grid; grid-template-columns: 1.35fr 0.9fr; gap: 16px; }
+    @media (max-width: 840px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); backdrop-filter: blur(14px); border: 1px solid var(--border);
+      border-radius: 18px; padding: 18px; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35); animation: fadeUp 0.3s ease both;
+    }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .card-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .controls-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    button, input, select { font-family: inherit; border-radius: 11px; border: 1px solid var(--border); font-size: 14px; transition: all 0.18s ease; }
+    input, select { background: rgba(7, 11, 20, 0.75); color: var(--text); padding: 11px 13px; flex: 1; min-width: 145px; }
+    .btn { border: none; font-weight: 700; cursor: pointer; padding: 10px 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn-primary { background: linear-gradient(135deg, #10b981, #059669); color: #032218; }
+    .btn-ghost { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .btn-done { width: 100%; margin-top: 12px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #261202; }
+    #map { height: 325px; width: 100%; border-radius: 14px; border: 1px solid var(--border); overflow: hidden; }
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    .item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 12px; background: rgba(7, 11, 20, 0.45); border: 1px solid rgba(148, 163, 184, 0.08); margin-top: 8px;
+    }
+    .item.selectable { cursor: pointer; border-color: rgba(16, 185, 129, 0.38); }
+    .item.selectable:hover { background: rgba(16, 185, 129, 0.12); }
+    .item.selected { background: rgba(16, 185, 129, 0.18); border-color: #10b981; box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35); }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .pill { padding: 4px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+    .registered { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.42); }
+    .open { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .closed { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .pending { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .busy { background: rgba(249, 115, 22, 0.2); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.4); }
+    .available { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .out_of_stock { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .dir-link {
+      text-decoration: none; color: #7dd3fc; font-size: 11px; font-weight: 700;
+      padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.12); white-space: nowrap;
+    }
+    .dir-link:hover { background: rgba(56, 189, 248, 0.24); }
+    .focus-banner {
+      margin-top: 10px; padding: 10px 13px; border-radius: 12px; display: none;
+      background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #d1fae5; font-size: 13px; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .notice { margin-top: 12px; padding: 11px 13px; border-radius: 12px; display: none; font-size: 13px; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.38); color: #fde68a; }
+    .list-scroll { max-height: 360px; overflow-y: auto; padding-right: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="border-radius:12px; box-shadow: 0 0 18px rgba(16,185,129,0.28); flex-shrink:0;">
+          <defs>
+            <linearGradient id="dpGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#10b981" />
+              <stop offset="100%" stop-color="#38bdf8" />
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="16" fill="#0b1220" stroke="url(#dpGrad)" stroke-width="2" />
+          <circle cx="32" cy="32" r="22" stroke="url(#dpGrad)" stroke-width="2" stroke-opacity="0.35" />
+          <circle cx="32" cy="32" r="15" stroke="url(#dpGrad)" stroke-width="2" stroke-opacity="0.55" />
+          <path d="M28.5 19H35.5V28.5H45V35.5H35.5V45H28.5V35.5H19V28.5H28.5V19Z" fill="url(#dpGrad)" />
+        </svg>
+        <div>
+          <h1>DawaiPing</h1>
+          <div class="subtitle">Real-Time Medicine Radar • Nearby Pharmacies</div>
+        </div>
+      </div>
+      <a class="nav-btn" href="/pharmacy">Pharmacy Login →</a>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-title">
+          <span>Your Location & Radar Map</span>
+          <span class="muted" id="coordLabel">24.9204, 67.0942</span>
+        </div>
+
+        <div class="controls-bar">
+          <button type="button" class="btn btn-ghost" id="gpsBtn">Detect My Location</button>
+          <span class="muted" id="gpsStatus">Click map to adjust pin manually.</span>
+        </div>
+
+        <div id="map"></div>
+
+        <div id="focusBanner" class="focus-banner">
+          <div id="focusText"></div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <a id="focusMapsLink" class="dir-link" target="_blank" rel="noopener">Get Directions</a>
+            <button type="button" class="btn btn-ghost" id="clearFocusBtn" style="padding:5px 10px; font-size:12px;">Clear Pin</button>
+          </div>
+        </div>
+
+        <form id="pingForm" class="form-row">
+          <input id="medicine" placeholder="Medicine name (e.g. Insulin, Panadol)" required />
+          <select id="radiusKm">
+            <option value="2">2 km</option>
+            <option value="5">5 km</option>
+            <option value="10" selected>10 km</option>
+            <option value="20">20 km</option>
+          </select>
+          <button type="submit" class="btn btn-primary">Broadcast Ping</button>
+        </form>
+        <div id="noticeBox" class="notice"></div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <div class="card">
+          <div class="card-title"><span>Live Responses</span></div>
+          <div id="responses" class="muted">No active medicine request.</div>
+          <button type="button" id="resolvedBtn" class="btn btn-done" style="display:none;">
+            Medicine Found — Notify All Pharmacies
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Nearby Pharmacies</span>
+            <span class="muted" id="countLabel">0 found</span>
+          </div>
+          <div id="nearbyList" class="list-scroll muted">Detecting nearby pharmacies...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let userLat = 24.9204;
+    let userLng = 67.0942;
+    let verifiedStores = [];
+    let osmPlaces = [];
+    let currentPing = null;
+    let selectedStoreId = null;
+    let mapMarkers = [];
+    let routeLine = null;
+    let focusRing = null;
+
+    const map = L.map('map').setView([userLat, userLng], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
+
+    let userMarker = L.circleMarker([userLat, userLng], {
+      radius: 9, color: '#38bdf8', fillColor: '#0ea5e9', fillOpacity: 0.95
+    }).addTo(map).bindPopup('Your Location');
+
+    let radiusCircle = L.circle([userLat, userLng], {
+      radius: 10000, color: '#10b981', fillColor: '#10b981', fillOpacity: 0.08, weight: 1.5
+    }).addTo(map);
+
+    function calcDistanceKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(2));
+    }
+
+    function googleMapsUrl(lat, lng) {
+      return `https://www.google.com/maps/dir/?api=1&origin=${userLat},${userLng}&destination=${lat},${lng}&travelmode=driving`;
+    }
+
+    function syncRadiusCircle() {
+      const km = Number(document.getElementById('radiusKm').value) || 10;
+      radiusCircle.setLatLng([userLat, userLng]).setRadius(km * 1000);
+      document.getElementById('coordLabel').textContent = `${userLat.toFixed(4)}, ${userLng.toFixed(4)}`;
+    }
+
+    function clearSelectedPharmacy() {
+      selectedStoreId = null;
+      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+      if (focusRing) { map.removeLayer(focusRing); focusRing = null; }
+      document.getElementById('focusBanner').style.display = 'none';
+      if (currentPing) renderPing(currentPing);
+    }
+
+    window.selectAvailablePharmacy = (storeId) => {
+      const store = verifiedStores.find(s => s.id === storeId);
+      if (!store || !store.lat || !store.lng) return;
+      selectedStoreId = storeId;
+
+      if (routeLine) map.removeLayer(routeLine);
+      if (focusRing) map.removeLayer(focusRing);
+
+      routeLine = L.polyline([[userLat, userLng], [store.lat, store.lng]], {
+        color: '#10b981', weight: 4, dashArray: '8, 8'
+      }).addTo(map);
+
+      focusRing = L.circleMarker([store.lat, store.lng], {
+        radius: 15, color: '#10b981', fillColor: 'transparent', weight: 3
+      }).addTo(map);
+
+      const bounds = L.latLngBounds([[userLat, userLng], [store.lat, store.lng]]);
+      map.fitBounds(bounds, { padding: [45, 45] });
+
+      const dist = calcDistanceKm(userLat, userLng, store.lat, store.lng);
+      const banner = document.getElementById('focusBanner');
+      document.getElementById('focusText').innerHTML = `<b>${store.name}</b> • Exact location locked (${dist} km away)`;
+      document.getElementById('focusMapsLink').href = googleMapsUrl(store.lat, store.lng);
+      banner.style.display = 'flex';
+
+      const targetMarker = mapMarkers.find(m => m._storeId === storeId);
+      if (targetMarker) targetMarker.openPopup();
+      if (currentPing) renderPing(currentPing);
+    };
+
+    document.getElementById('clearFocusBtn').addEventListener('click', clearSelectedPharmacy);
+
+    async function fetchOsmNearby() {
+      const km = Number(document.getElementById('radiusKm').value) || 10;
+      try {
+        const resp = await fetch(`/api/directory/osm?lat=${userLat}&lng=${userLng}&radiusKm=${km}`);
+        const data = await resp.json();
+        osmPlaces = (data.ok && Array.isArray(data.places)) ? data.places : [];
+      } catch {
+        osmPlaces = [];
+      }
+      renderUnifiedNearby();
+    }
+
+    function setUserLocation(lat, lng, statusText) {
+      userLat = lat;
+      userLng = lng;
+      userMarker.setLatLng([lat, lng]);
+      map.setView([lat, lng], 12);
+      syncRadiusCircle();
+      if (statusText) document.getElementById('gpsStatus').textContent = statusText;
+      if (selectedStoreId) selectAvailablePharmacy(selectedStoreId);
+      fetchOsmNearby();
+    }
+
+    function renderUnifiedNearby() {
+      const km = Number(document.getElementById('radiusKm').value) || 10;
+      const combined = [];
+
+      verifiedStores.forEach(s => {
+        const dist = calcDistanceKm(userLat, userLng, s.lat, s.lng);
+        if (dist <= km) {
+          combined.push({
+            id: s.id,
+            name: s.name,
+            area: s.area,
+            lat: s.lat,
+            lng: s.lng,
+            distanceKm: dist,
+            isRegisteredOnline: Boolean(s.isLoggedIn),
+            isOpen: Boolean(s.isOpen)
+          });
+        }
+      });
+
+      const existingNames = new Set(combined.map(c => c.name.toLowerCase()));
+      osmPlaces.forEach(p => {
+        const key = (p.name || '').toLowerCase();
+        if (p.distanceKm <= km && !existingNames.has(key)) {
+          combined.push({
+            id: null,
+            name: p.name,
+            area: p.area || 'Nearby',
+            lat: p.lat,
+            lng: p.lng,
+            distanceKm: p.distanceKm,
+            isRegisteredOnline: false,
+            isOpen: null
+          });
+        }
+      });
+
+      combined.sort((a, b) => a.distanceKm - b.distanceKm);
+
+      mapMarkers.forEach(m => map.removeLayer(m));
+      mapMarkers = [];
+      combined.forEach(p => {
+        const isSelected = p.id && p.id === selectedStoreId;
+        const color = isSelected ? '#34d399' : (p.isRegisteredOnline ? '#10b981' : '#64748b');
+        const dirHtml = (p.lat && p.lng)
+          ? `<br><a href="${googleMapsUrl(p.lat, p.lng)}" target="_blank" rel="noopener">Get Directions</a>`
+          : '';
+        const popupText = p.isRegisteredOnline
+          ? `<b>${p.name}</b><br>${p.distanceKm} km away<br><span style="color:#10b981;">Registered DawaiPing</span>${dirHtml}`
+          : `<b>${p.name}</b><br>${p.distanceKm} km away${dirHtml}`;
+        const marker = L.circleMarker([p.lat, p.lng], {
+          radius: isSelected ? 11 : (p.isRegisteredOnline ? 8 : 6),
+          color, fillColor: color, fillOpacity: 0.92
+        }).addTo(map).bindPopup(popupText);
+        marker._storeId = p.id;
+        mapMarkers.push(marker);
+      });
+
+      document.getElementById('countLabel').textContent = `${combined.length} found`;
+      const listEl = document.getElementById('nearbyList');
+      if (!combined.length) {
+        listEl.innerHTML = 'No pharmacies found in this radius.';
+        return;
+      }
+
+      listEl.innerHTML = combined.map(p => `
+        <div class="item ${p.id && p.id === selectedStoreId ? 'selected' : ''}">
+          <div>
+            <div style="font-weight:600; font-size:13.5px; color:#f1f5f9;">${p.name}</div>
+            <div class="muted">${p.distanceKm} km away</div>
+          </div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end; align-items:center;">
+            ${p.isRegisteredOnline ? '<span class="pill registered">Registered DawaiPing</span>' : ''}
+            ${p.isRegisteredOnline ? `<span class="pill ${p.isOpen ? 'open' : 'closed'}">${p.isOpen ? 'Open' : 'Closed'}</span>` : ''}
+            ${(p.lat && p.lng) ? `<a class="dir-link" href="${googleMapsUrl(p.lat, p.lng)}" target="_blank" rel="noopener">Directions</a>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    map.on('click', (e) => setUserLocation(e.latlng.lat, e.latlng.lng, 'Pinned manually on map.'));
+    document.getElementById('radiusKm').addEventListener('change', () => {
+      syncRadiusCircle();
+      fetchOsmNearby();
+    });
+
+    document.getElementById('gpsBtn').addEventListener('click', () => {
+      const statusEl = document.getElementById('gpsStatus');
+      if (!navigator.geolocation) { statusEl.textContent = 'Geolocation unsupported.'; return; }
+      statusEl.textContent = 'Locating...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => setUserLocation(pos.coords.latitude, pos.coords.longitude, 'GPS active.'),
+        () => { statusEl.textContent = 'GPS blocked — click map to pin.'; }
+      );
+    });
+
+    socket.on('stores:update', (stores) => {
+      verifiedStores = stores;
+      renderUnifiedNearby();
+      if (selectedStoreId) selectAvailablePharmacy(selectedStoreId);
+      if (currentPing) renderPing(currentPing);
+    });
+
+    document.getElementById('pingForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      clearSelectedPharmacy();
+      document.getElementById('noticeBox').style.display = 'none';
+      socket.emit('ping:create', {
+        medicine: document.getElementById('medicine').value.trim(),
+        lat: userLat, lng: userLng, radiusKm: document.getElementById('radiusKm').value
+      });
+    });
+
+    function renderPing(ping) {
+      currentPing = ping;
+      const list = Object.values(ping.responses || {});
+      document.getElementById('resolvedBtn').style.display = (!ping.resolved && list.length > 0) ? 'inline-flex' : 'none';
+      const el = document.getElementById('responses');
+      if (!list.length) { el.innerHTML = 'No Registered DawaiPing pharmacies online in this radius.'; return; }
+      el.innerHTML = `
+        <div class="muted" style="margin-bottom:8px;"><b>${ping.medicine}</b> • ${ping.radiusKm} km ${ping.resolved ? '• <b style="color:#6ee7b7;">RESOLVED</b>' : ''}</div>
+        ${list.map(r => {
+          const mapLabel = { pending: 'Waiting', busy: 'Busy (15m+)', available: 'Available', out_of_stock: 'Out of Stock' }[r.status] || r.status;
+          const isAvail = r.status === 'available';
+          const isSelected = isAvail && r.storeId === selectedStoreId;
+          const store = verifiedStores.find(s => s.id === r.storeId);
+          const dirBtn = (isAvail && store && store.lat && store.lng)
+            ? `<a class="dir-link" onclick="event.stopPropagation();" href="${googleMapsUrl(store.lat, store.lng)}" target="_blank" rel="noopener">Get Directions</a>`
+            : '';
+          const clickAttr = isAvail ? `onclick="selectAvailablePharmacy('${r.storeId}')"` : '';
+          return `
+            <div class="item ${isAvail ? 'selectable' : ''} ${isSelected ? 'selected' : ''}" ${clickAttr}>
+              <div>
+                <div style="font-weight:600; font-size:13.5px;">${r.storeName}</div>
+                <div class="muted">${r.distanceKm} km away${isAvail ? ' • Click to show exact location' : ''}</div>
+              </div>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+                <span class="pill ${r.status}">${mapLabel}</span>
+                ${dirBtn}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+    }
+
+    document.getElementById('resolvedBtn').addEventListener('click', () => {
+      if (currentPing && currentPing.pingId) socket.emit('ping:resolve', { pingId: currentPing.pingId });
+    });
+
+    socket.on('ping:started', renderPing);
+    socket.on('ping:updated', renderPing);
+    socket.on('ping:notice', ({ message }) => {
+      const box = document.getElementById('noticeBox');
+      box.textContent = message;
+      box.style.display = 'block';
+    });
+
+    fetchOsmNearby();
+  </script>
+</body>
+</html>
